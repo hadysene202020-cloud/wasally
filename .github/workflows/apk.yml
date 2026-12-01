@@ -1,0 +1,203 @@
+name: Build Wasally APK
+on:
+  push:
+    paths: ['.github/workflows/apk.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.9'
+
+      - name: Create Android project
+        run: |
+          test -f index.html || { echo "ملف index.html مش موجود"; exit 1; }
+          SRC=app/src/main
+          mkdir -p $SRC/java/com/wasally/app $SRC/res/drawable-nodpi
+
+          # أيقونة التطبيق من اللوجو
+          grep -o 'base64,[A-Za-z0-9+/=]*' index.html | head -1 | cut -d, -f2 | base64 -d > logo.png
+          command -v convert >/dev/null || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          convert logo.png -background black -gravity center -extent 420x420 $SRC/res/drawable-nodpi/icon.png
+
+          cat > settings.gradle <<'END'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "Wasally"
+          include ':app'
+          END
+
+          cat > app/build.gradle <<'END'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android {
+              namespace 'com.wasally.app'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.wasally.app'
+                  minSdk 23
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          END
+
+          cat > $SRC/AndroidManifest.xml <<'END'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <application android:label="وصلي" android:icon="@drawable/icon"
+                  android:theme="@android:style/Theme.Black.NoTitleBar">
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:windowSoftInputMode="adjustResize"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          END
+
+          cat > $SRC/java/com/wasally/app/MainActivity.java <<'END'
+          package com.wasally.app;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.content.ActivityNotFoundException;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.PermissionRequest;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceError;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import java.util.ArrayList;
+          import java.util.Arrays;
+          import java.util.List;
+
+          public class MainActivity extends Activity {
+              // التطبيق بيفتح النسخة المنشورة، فأي تعديل في index.html بيوصل من غير تثبيت جديد
+              private static final String APP_URL = "__APP_URL__";
+              private ValueCallback<Uri[]> fileCallback;
+              private PermissionRequest mediaRequest;
+
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  WebView web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.setBackgroundColor(0xFF000000);
+                  web.setWebChromeClient(new WebChromeClient() {
+                      // اختيار الصور من الملفات
+                      @Override
+                      public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                          if (fileCallback != null) fileCallback.onReceiveValue(null);
+                          fileCallback = callback;
+                          try {
+                              startActivityForResult(params.createIntent(), 1);
+                          } catch (ActivityNotFoundException e) {
+                              fileCallback = null;
+                              return false;
+                          }
+                          return true;
+                      }
+
+                      // إذن الميكروفون للتسجيل الصوتي
+                      @Override
+                      public void onPermissionRequest(PermissionRequest request) {
+                          List<String> needed = new ArrayList<>();
+                          List<String> wanted = Arrays.asList(request.getResources());
+                          if (wanted.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) needed.add(Manifest.permission.RECORD_AUDIO);
+                          if (needed.isEmpty()) {
+                              request.deny();
+                          } else if (allGranted(needed)) {
+                              request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                          } else {
+                              mediaRequest = request;
+                              requestPermissions(needed.toArray(new String[0]), 2);
+                          }
+                      }
+
+                  });
+                  web.setWebViewClient(new WebViewClient() {
+                      // رسالة واضحة لو مفيش إنترنت
+                      @Override
+                      public void onReceivedError(WebView v, WebResourceRequest request, WebResourceError error) {
+                          if (!request.isForMainFrame()) return;
+                          v.loadDataWithBaseURL(null, "<body dir='rtl' style='background:#000;color:#fff;text-align:center;padding-top:40vh;font-size:20px'>"
+                                  + "<p>مفيش إنترنت</p><a style='color:#ffc20e' href='" + APP_URL + "'>حاول تاني</a></body>",
+                                  "text/html", "UTF-8", null);
+                      }
+                  });
+                  setContentView(web);
+                  web.loadUrl(APP_URL);
+              }
+
+              private boolean allGranted(List<String> permissions) {
+                  for (String p : permissions) {
+                      if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false;
+                  }
+                  return true;
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+                  if (code == 2 && mediaRequest != null) {
+                      boolean ok = results.length > 0;
+                      for (int r : results) ok = ok && r == PackageManager.PERMISSION_GRANTED;
+                      if (ok) mediaRequest.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                      else mediaRequest.deny();
+                      mediaRequest = null;
+                  }
+              }
+
+              @Override
+              protected void onActivityResult(int code, int result, Intent data) {
+                  super.onActivityResult(code, result, data);
+                  if (code != 1 || fileCallback == null) return;
+                  fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+                  fileCallback = null;
+              }
+          }
+          END
+
+      - name: Set app address
+        run: |
+          URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          sed -i "s#__APP_URL__#$URL#" app/src/main/java/com/wasally/app/MainActivity.java
+
+      - name: Build APK
+        run: |
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk wasally.apk
+
+      - name: Publish download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ github.run_number }}.${{ github.run_attempt }}" wasally.apk --title "وصلي ${{ github.run_number }}" --notes "تطبيق وصلي للأندرويد" --latest

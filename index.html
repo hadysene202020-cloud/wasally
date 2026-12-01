@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>وصلي</title>
+<style>
+  @import url("https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap");
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #000; color: #111; font-family: Tajawal, Tahoma, Arial, sans-serif; }
+  #app { max-width: 430px; min-height: 100vh; margin: auto; padding: 0 18px 100px; direction: rtl; }
+  header { text-align: center; padding: 28px 0 10px; }
+  header img { width: 55%; }
+  #app.inner header { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; }
+  #app.inner header img { width: 105px; }
+  header span { color: #ccc; font-size: 15px; }
+  .title { color: #fff; text-align: center; font-size: 28px; font-weight: 800; margin: 18px 0 10px; }
+  .sub { color: #ccc; text-align: center; font-size: 17px; margin-bottom: 22px; }
+  .box { background: #fff; border-radius: 28px; padding: 24px 20px; margin-bottom: 16px; overflow-wrap: anywhere; }
+  .box h2 { font-size: 20px; margin-bottom: 14px; text-align: center; }
+  .box p { margin-bottom: 8px; line-height: 1.6; }
+  input, textarea, select { width: 100%; padding: 13px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 14px; font: inherit; background: #fff; color: #111; }
+  label { display: block; font-size: 14px; margin-bottom: 6px; }
+  button { font: inherit; color: #111; cursor: pointer; border: 0; border-radius: 14px; }
+  .btn { display: block; width: 100%; border-radius: 14px; cursor: pointer; padding: 15px; margin-top: 10px; background: #ffc20e; font-weight: 800; font-size: 18px; box-shadow: 0 4px 10px rgba(0,0,0,.1); }
+  .btn.white { background: #fff; border: 2px solid #ccc; font-weight: 500; }
+  .btn.dark { background: #222; color: #fff; font-size: 16px; }
+  .btn.red { background: #fff; border: 2px solid #d63031; color: #d63031; }
+  .link { display: block; margin: 14px auto 0; background: none; color: #666; text-decoration: underline; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .chips { display: flex; gap: 8px; margin-bottom: 12px; }
+  .chips button { flex: 1; padding: 11px 4px; background: #eee; }
+  .chips button.on { background: #ffc20e; font-weight: 800; }
+  .chips button.stop.on { background: #222; color: #fff; }
+  .error { color: #d63031; text-align: center; }
+  .note { background: #fff4cc; border-radius: 12px; padding: 10px; font-size: 14px; margin-bottom: 12px; }
+  .muted { color: #777; font-size: 14px; }
+  .big-num { font-size: 40px; font-weight: 800; text-align: center; margin: 8px 0; }
+  .center { text-align: center; }
+  .photo { border: 1px dashed #bbb; border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+  .photo input { margin: 0; }
+  .photo img { width: 90px; height: 90px; object-fit: cover; border-radius: 12px; display: block; margin-top: 8px; }
+  .docs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .docs figure { width: 30%; font-size: 12px; text-align: center; }
+  .docs img { width: 100%; height: 90px; object-fit: cover; border-radius: 10px; }
+  .hidden { display: none !important; }
+  form:not(.is-driver) .driver { display: none; }
+  #msgs { display: flex; flex-direction: column; gap: 8px; max-height: 48vh; overflow-y: auto; margin-bottom: 12px; }
+  .msg { background: #eee; border-radius: 14px; padding: 9px 12px; align-self: flex-end; max-width: 85%; }
+  .msg.me { background: #ffe38a; align-self: flex-start; }
+  .msg img { max-width: 200px; border-radius: 10px; display: block; }
+  .msg audio { width: 200px; display: block; }
+  .stars { display: flex; justify-content: center; direction: ltr; margin: 10px 0; }
+  .stars button { background: none; font-size: 40px; color: #ccc; padding: 0 5px; }
+  .stars button.on { color: #ffc20e; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; max-width: 430px; margin: auto; display: flex; overflow-x: auto; background: #fff; border-radius: 20px 20px 0 0; direction: rtl; z-index: 5; }
+  nav:empty { display: none; }
+  nav button { flex: 1 0 auto; min-width: 72px; padding: 14px 6px; background: none; font-size: 14px; }
+  nav button.on { background: #ffc20e; font-weight: 800; }
+  .badge { background: #d63031; color: #fff; border-radius: 10px; padding: 0 6px; font-size: 12px; }
+  #toasts { position: fixed; top: 10px; left: 10px; right: 10px; max-width: 400px; margin: auto; z-index: 30; direction: rtl; pointer-events: none; }
+  .toast { background: #ffc20e; padding: 13px; border-radius: 14px; margin-bottom: 8px; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+</style>
+
+<div id="app">
+  <header><img id="logo" alt="وصلي" src="data:image/png;base64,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"><span id="who"></span></header>
+  <main id="view"></main>
+</div>
+<nav id="nav"></nav>
+<div id="toasts"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// ===================== إعدادات Firebase (من ملف google-services.json) =====================
+const firebaseConfig = {
+  apiKey: "AIzaSyCAMmkxP5N2ZslFhNwsKvJjGDXKZ1KQV0w",
+  authDomain: "wasly-b51d3.firebaseapp.com",
+  projectId: "wasly-b51d3",
+  storageBucket: "wasly-b51d3.firebasestorage.app",
+  messagingSenderId: "814440256769",
+  appId: "1:814440256769:android:5fc45483f04aa1b6193700"
+};
+
+// ===================== إعدادات التطبيق =====================
+const MIN_PRICE = 15, TIMEOUT = 5 * 60 * 1000, FREE_ORDERS = 10, SUB_PRICE = 100;
+const VEHICLES = { moto: "🏍️ موتوسيكل", toktok: "🛺 توكتوك", car: "🚗 عربية" };
+const METHODS = { wallet: "محفظة إلكترونية", instapay: "انستاباي" };
+const STATUS = { searching: "بحث", offer: "تفاوض", rejected: "مرفوض", accepted: "جاري", done: "تم التوصيل", cancelled: "ملغي", expired: "انتهى وقته" };
+const OPEN = ["searching", "offer", "rejected", "accepted"];
+
+let auth = null, fs = null;
+if (window.firebase) {
+  firebase.initializeApp(firebaseConfig);
+  auth = firebase.auth();
+  fs = firebase.firestore();
+}
+const stamp = () => firebase.firestore.FieldValue.serverTimestamp();
+const email = phone => phone + "@wasally.app"; // المستخدم بيدخل برقم موبايله بس
+
+// ===================== حالة التطبيق =====================
+const emptyDb = () => ({ users: [], orders: [], complaints: [], payments: [], logs: [], private: {}, messages: [], contact: {}, settings: { method: "wallet", account: "" } });
+let db = emptyDb();
+let account = null, ready = false, signingUp = false, busy = false;
+let screen = "welcome", lastHtml = "", lastScreen = "";
+let draft = null, otpCtx = null, role = "customer", reapplying = false;
+let trip = blankTrip(), stars = 0;
+function blankTrip() { return { from: "", to: "", vehicle: "moto", price: "" }; }
+
+const $ = id => document.getElementById(id);
+const val = id => ($(id) ? $(id).value.trim() : "");
+const digits = t => String(t).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+const safe = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const validPhone = p => /^01[0125][0-9]{8}$/.test(p);
+const when = t => new Date(t).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" });
+const day = t => new Date(t).toLocaleDateString("ar-EG");
+const fail = m => { const e = $("err"); if (e) { e.textContent = m; if (m) e.scrollIntoView({ block: "center" }); } else if (m) toast(m); };
+const user = id => db.users.find(u => u.id === id) || { name: "—", phone: "", role: "customer" };
+const order = id => db.orders.find(o => o.id === id);
+const short = id => String(id).slice(-5);
+
+function toast(text) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = "🔔 " + text;
+  $("toasts").appendChild(t);
+  if (navigator.vibrate) try { navigator.vibrate(150); } catch (e) {}
+  setTimeout(() => t.remove(), 4500);
+}
+function errText(e) {
+  const code = (e && e.code) || "";
+  const known = {
+    "auth/invalid-credential": "الرقم أو الرقم السري غلط",
+    "auth/invalid-login-credentials": "الرقم أو الرقم السري غلط",
+    "auth/wrong-password": "الرقم أو الرقم السري غلط",
+    "auth/user-not-found": "الرقم أو الرقم السري غلط",
+    "auth/email-already-in-use": "الرقم ده متسجل قبل كده",
+    "auth/network-request-failed": "مفيش اتصال بالإنترنت",
+    "auth/too-many-requests": "محاولات كتير، استنى شوية",
+    "auth/operation-not-allowed": "لازم تفعّل Email/Password من Firebase Authentication",
+    "auth/configuration-not-found": "Authentication لسه متفعلش في Firebase",
+    "permission-denied": "العملية مرفوضة. اتأكد إنك لصقت القواعد في Firestore، أو الطلب مبقاش متاح",
+    "unavailable": "مفيش اتصال بالإنترنت",
+    "gone": "الطلب مبقاش متاح",
+    "slow": "النت ضعيف، جرب تاني"
+  };
+  return known[code] || "حصل خطأ: " + (code || (e && e.message) || e);
+}
+// كل عملية كتابة بتمر من هنا
+async function act(fn) {
+  if (busy) return false;
+  busy = true;
+  let timer;
+  try {
+    await Promise.race([fn(), new Promise((_, no) => { timer = setTimeout(() => no({ code: "slow" }), 20000); })]);
+    return true;
+  } catch (e) { console.warn(e); fail(errText(e)); return false; }
+  finally { clearTimeout(timer); busy = false; render(); }
+}
+function log(text) { fs.collection("logs").add({ text, at: Date.now() }).catch(() => {}); }
+
+// ===================== المزامنة اللحظية =====================
+let subs = [], liveSubs = {}, sources = {}, loaded = {};
+function stopAll() {
+  subs.forEach(f => f()); Object.values(liveSubs).forEach(x => x.stop());
+  subs = []; liveSubs = {}; sources = {}; loaded = {}; db = emptyDb();
+}
+const snapError = e => { console.warn(e); toast(errText(e)); };
+const rows = snap => snap.docs.map(d => {
+  const x = { ...d.data({ serverTimestamps: "estimate" }), id: d.id };
+  if (x.searchStart && x.searchStart.toMillis) x.searchStart = x.searchStart.toMillis();
+  return x;
+});
+// متابعة مجموعة، ومع كل تغيير بنقارن بالقديم عشان الإشعارات
+function watch(query, name, apply, changed) {
+  let old = null;
+  return query.onSnapshot(snap => {
+    const list = rows(snap);
+    if (old && changed) list.forEach(x => changed(old.get(x.id), x));
+    old = new Map(list.map(x => [x.id, x]));
+    apply(list); loaded[name] = true; render();
+  }, snapError);
+}
+function mergeOrders() {
+  const all = new Map();
+  [...(sources.incoming || []), ...(sources.mine || [])].forEach(o => all.set(o.id, o));
+  db.orders = [...all.values()].sort((a, b) => a.createdAt - b.createdAt);
+}
+function customerNotes(old, o) {
+  if (!old) return;
+  if (o.status === "offer" && old.status !== "offer") toast(`سائق اقترح سعر ${o.offer.price} ج`);
+  if (o.status === "accepted" && old.status === "searching") toast("السائق قبل طلبك");
+  if (o.notice && o.notice !== old.notice) toast(o.notice);
+  if (o.arrived && !old.arrived) toast("السائق وصل لمكانك");
+  if (o.status === "done" && old.status !== "done") toast("تم التوصيل");
+}
+function driverNotes(old, o) {
+  if (!old || old.status !== "offer") return;
+  if (o.status === "accepted") toast("العميل وافق على السعر");
+  if (o.status === "rejected") toast("العميل رفض السعر");
+  if (["cancelled", "expired"].includes(o.status)) toast("الطلب اتلغى");
+}
+function startListeners() {
+  const id = account.id, mine = (c, f) => fs.collection(c).where(f, "==", id);
+  if (account.role === "admin") {
+    const all = (c, q = fs.collection(c), changed) => subs.push(watch(q, c, list => {
+      // نتجاهل أي مستندات اتضافت بالإيد وناقصة بيانات
+      if (c === "users") list = list.filter(u => u.role && u.name);
+      if (c === "orders") list = list.filter(o => o.from && o.to && o.declined);
+      if (c === "private") db.private = Object.fromEntries(list.map(x => [x.id, x]));
+      else if (c === "orders") db.orders = list.sort((a, b) => a.createdAt - b.createdAt);
+      else db[c] = list.sort((a, b) => (b.at || b.createdAt) - (a.at || a.createdAt));
+    }, changed));
+    all("users", undefined, (old, u) => {
+      if (!u.name) return;
+      if (!old) toast((u.role === "driver" ? "سائق جديد طلب تسجيل: " : "عميل جديد سجل: ") + u.name);
+      else if (old.status === "rejected" && u.status === "pending") toast("سائق قدم تاني: " + u.name);
+    });
+    all("private"); all("orders");
+    all("complaints", undefined, (old, c) => { if (!old) toast("شكوى جديدة"); });
+    all("payments", undefined, (old, p) => { if (!old) toast("اشتراك جديد"); });
+    all("logs", fs.collection("logs").orderBy("at", "desc").limit(60));
+    subs.push(fs.collection("settings").doc("payment").onSnapshot(d => { if (d.exists) db.settings = d.data(); render(); }, snapError));
+    return;
+  }
+  subs.push(fs.collection("users").doc(id).onSnapshot(d => {
+    if (!d.exists) return;
+    const old = account;
+    account = { ...d.data(), id };
+    if (old.status === "pending" && account.status === "approved") toast("تم قبول طلبك");
+    if (old.status === "pending" && account.status === "rejected") toast("طلبك اترفض");
+    db.users = [account]; render();
+  }, snapError));
+  subs.push(watch(mine("complaints", "userId"), "complaints", l => { db.complaints = l.sort((a, b) => b.at - a.at); },
+    (old, c) => { if (old && c.solved && !old.solved) toast("شكوتك اتحلت"); }));
+  subs.push(watch(mine("orders", account.role === "driver" ? "partner" : "customerId"), "mine",
+    l => { sources.mine = l; mergeOrders(); }, account.role === "driver" ? driverNotes : customerNotes));
+}
+// متابعات بتتفتح وتتقفل حسب الحالة
+function ensure(name, key, open) {
+  const cur = liveSubs[name];
+  if (cur && cur.key === key) return;
+  if (cur) { cur.stop(); delete liveSubs[name]; }
+  if (key) liveSubs[name] = { key, stop: open() };
+}
+function syncLive() {
+  if (!account || account.role === "admin") return;
+  const u = account, driver = u.role === "driver";
+  const listening = driver && u.status === "approved" && !isBanned(u) && u.online && loaded.mine && !needsSub(u);
+  if (!listening && sources.incoming) { delete sources.incoming; mergeOrders(); }
+  ensure("incoming", listening ? "in-" + u.vehicle : null, () => {
+    return fs.collection("orders").where("status", "==", "searching").where("vehicle", "==", u.vehicle).onSnapshot(snap => {
+      if (snap.docChanges().some(c => c.type === "added" && !c.doc.data().declined.includes(u.id))) toast("فيه عميل طلب أوردر");
+      sources.incoming = rows(snap); mergeOrders(); render();
+    }, snapError);
+  });
+  const o = chatOrder(u);
+  ensure("chat", o ? o.id : null, () => {
+    db.messages = [];
+    return watch(fs.collection("orders").doc(o.id).collection("messages"), "chat",
+      l => { db.messages = l.sort((a, b) => a.at - b.at); },
+      (old, m) => { if (!old && m.from !== u.id) toast("رسالة جديدة في الشات"); });
+  });
+  if (driver && o && db.contact[o.id] === undefined) {
+    db.contact[o.id] = "";
+    fs.collection("orders").doc(o.id).collection("contact").doc("customer").get()
+      .then(d => { db.contact[o.id] = d.exists ? d.data().phone : ""; render(); })
+      .catch(() => { delete db.contact[o.id]; });
+  }
+}
+
+// ===================== قواعد العمل =====================
+const doneCount = id => db.orders.filter(o => o.partner === id && o.status === "done").length;
+const subActive = u => u.subUntil > Date.now();
+const needsSub = u => doneCount(u.id) >= FREE_ORDERS && !subActive(u);
+const isBanned = u => u.blocked || u.closed;
+const late = o => ["searching", "offer"].includes(o.status) && Date.now() >= o.searchStart + TIMEOUT;
+const driverTrip = id => db.orders.find(o => o.partner === id && o.status === "accepted");
+const driverOffer = id => db.orders.find(o => o.partner === id && o.status === "offer" && !late(o));
+const customerOrder = id => [...db.orders].reverse().find(o => o.customerId === id && !o.closed);
+const chatOrder = u => u.role === "driver" ? driverTrip(u.id) : db.orders.find(o => o.customerId === u.id && o.status === "accepted");
+function rating(id) {
+  const r = db.orders.filter(o => o.partner === id && o.rating).map(o => o.rating);
+  return r.length ? "⭐ " + (r.reduce((a, b) => a + b) / r.length).toFixed(1) + " (" + r.length + ")" : "سائق جديد";
+}
+function incoming(d) {
+  if (!d.online || d.status !== "approved" || needsSub(d) || driverTrip(d.id) || driverOffer(d.id)) return [];
+  return db.orders.filter(o => o.status === "searching" && !late(o) && o.vehicle === d.vehicle && !o.declined.includes(d.id));
+}
+// نفس اليوم من الشهر الجاي
+function addMonth(t) {
+  const d = new Date(t), n = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth() + 1);
+  d.setDate(Math.min(n, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return d.getTime();
+}
+
+// ===================== التنقل والدخول =====================
+function go(s) {
+  stopRecording(true);
+  screen = s; lastHtml = "";
+  render(); window.scrollTo(0, 0);
+}
+function logout() {
+  act(async () => {
+    stopAll(); account = null; draft = null; trip = blankTrip();
+    await auth.signOut();
+    go("welcome");
+  });
+}
+async function profileOf(uid) {
+  const a = await fs.collection("admins").doc(uid).get();
+  if (a.exists) return { id: uid, role: "admin", name: "الإدارة" };
+  const d = await fs.collection("users").doc(uid).get();
+  return d.exists ? { ...d.data(), id: uid } : null;
+}
+async function open(uid) {
+  stopAll();
+  const p = await profileOf(uid);
+  if (!p) { await auth.signOut(); throw { message: "الحساب ده ناقص، سجل حساب جديد بنفس الرقم والرقم السري" }; }
+  account = p; db.users = p.role === "admin" ? [] : [p];
+  draft = null; otpCtx = null; reapplying = false; trip = blankTrip(); stars = 0;
+  startListeners();
+  go(p.role === "admin" ? "dash" : "home");
+}
+function boot() {
+  if (!auth) { ready = true; return render(); }
+  auth.onAuthStateChanged(async user => {
+    if (signingUp) return;
+    try {
+      if (user) { if (!account || account.id !== user.uid) await open(user.uid); }
+      else if (account || !ready) { stopAll(); account = null; draft = null; trip = blankTrip(); if (screen !== "login") go("welcome"); }
+    } catch (e) { go("login"); fail(errText(e)); }
+    ready = true; render();
+  });
+}
+
+// ===================== أجزاء مشتركة =====================
+const box = (title, body) => `<div class="box">${title ? `<h2>${title}</h2>` : ""}${body}</div>`;
+const btn = (text, action, cls = "") => `<button type="button" class="btn ${cls}" onclick="${action}">${text}</button>`;
+const back = s => `<button class="link" onclick="go('${s}')">رجوع</button>`;
+const err = '<p class="error" id="err"></p>';
+const route = o => `<p>📍 من: <b>${safe(o.from.text)}</b></p><p>🏁 إلى: <b>${safe(o.to.text)}</b></p>`;
+const fileField = (key, title) => `<div class="photo"><label>${title}</label>
+  <input type="file" accept="image/*" onchange="pickPhoto(this,'${key}')">
+  <img id="img-${key}" class="hidden" alt="${title}"><small id="ok-${key}"></small></div>`;
+
+// ===================== شاشات الدخول والتسجيل =====================
+const screens = {
+  welcome: () => `<h1 class="title">اهلا بيك في وصلي</h1><p class="sub">توصيل سريع في كل مكان</p>` +
+    box("", btn("تسجيل دخول", "go('login')") + btn("تسجيل حساب جديد", "startSignup()", "white")),
+
+  login: () => box("تسجيل دخول", `
+    <input id="phone" type="tel" placeholder="رقم الموبايل">
+    <input id="pass" type="password" placeholder="الرقم السري">${err}
+    ${btn("دخول", "login()")}
+    <p class="muted center" style="margin-top:12px">نسيت الرقم السري؟ تواصل مع الإدارة</p>${back("welcome")}`),
+
+  signup: () => box(reapplying ? "قدم تاني" : "تسجيل حساب جديد", `
+    <div class="chips ${reapplying ? "hidden" : ""}">
+      <button id="tab-customer" class="on" onclick="setRole('customer')">تسجيل عميل</button>
+      <button id="tab-driver" onclick="setRole('driver')">تسجيل سائق</button>
+    </div>
+    <form id="form" onsubmit="return false">
+      <input id="name" placeholder="الاسم رباعي">
+      <input id="phone" type="tel" placeholder="رقم الموبايل" ${reapplying ? "disabled" : ""}>
+      <label>تاريخ الميلاد</label>
+      <input id="birth" type="date" max="${new Date().toLocaleDateString("en-CA")}">
+      <input id="pass" type="password" placeholder="الرقم السري (6 على الأقل)" class="${reapplying ? "hidden" : ""}">
+      <div class="driver">
+        <label>المركبة</label>
+        <select id="vehicle">${Object.entries(VEHICLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+        <input id="nid" inputmode="numeric" maxlength="14" placeholder="الرقم القومي (14 رقم)">
+      </div>
+      ${fileField("photo", "الصورة الشخصية")}
+      <div class="driver">
+        ${fileField("vehiclePhoto", "صورة المركبة")}
+      </div>${err}
+      ${btn(reapplying ? "إرسال الطلب" : "التالي: تأكيد الموبايل", "signup()")}
+    </form>${back(reapplying ? "home" : "welcome")}`),
+
+  otp: () => box("تأكيد OTP", `
+    <p class="center">اكتب الكود المكون من 6 أرقام للرقم <b dir="ltr">${safe(otpCtx.phone)}</b></p>
+    <p class="note">نسخة تجريبية: مفيش رسالة بتتبعت. الكود هو <b id="code">${otpCtx.code}</b></p>
+    <input id="otp" inputmode="numeric" maxlength="6" placeholder="------">${err}
+    ${btn("تأكيد", "checkOtp()")}${btn("إرسال كود جديد", "sendOtp(otpCtx.phone)", "white")}${back("signup")}`)
+};
+
+function startSignup() { draft = { photos: {} }; role = "customer"; reapplying = false; go("signup"); }
+function setRole(r) {
+  role = r;
+  $("form").classList.toggle("is-driver", r === "driver");
+  $("tab-customer").classList.toggle("on", r === "customer");
+  $("tab-driver").classList.toggle("on", r === "driver");
+}
+function fillSignup() {
+  setRole(role);
+  ["name", "phone", "birth", "pass", "vehicle", "nid"].forEach(k => { if (draft[k]) $(k).value = draft[k]; });
+  Object.keys(draft.photos).forEach(k => setPhoto(k, draft.photos[k]));
+}
+function signup() {
+  Object.assign(draft, { name: val("name").replace(/\s+/g, " "), phone: digits(val("phone")), birth: val("birth"),
+    pass: digits(val("pass")), vehicle: val("vehicle"), nid: digits(val("nid")) });
+  const d = draft, driver = role === "driver", p = d.photos;
+  if (d.name.split(" ").length < 4) return fail("اكتب الاسم رباعي");
+  if (!validPhone(d.phone)) return fail("رقم الموبايل غير صحيح");
+  const today = new Date().toLocaleDateString("en-CA");
+  if (!d.birth || d.birth > today) return fail("اختار تاريخ ميلاد صحيح");
+  if (!reapplying && d.pass.length < 6) return fail("الرقم السري لازم 6 على الأقل");
+  if (driver) {
+    const limit = new Date(); limit.setFullYear(limit.getFullYear() - 18);
+    if (d.birth > limit.toLocaleDateString("en-CA")) return fail("السائق لازم يكون 18 سنة أو أكبر");
+    if (!/^[23][0-9]{13}$/.test(d.nid)) return fail("الرقم القومي لازم يكون 14 رقم صحيح");
+  }
+  if (!p.photo) return fail("اختار الصورة الشخصية");
+  if (driver && !p.vehiclePhoto) return fail("اختار صورة المركبة");
+  if (reapplying) return resubmit();
+  sendOtp(d.phone);
+}
+function sendOtp(phone) {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000;
+  otpCtx = { phone, code: String(n), expires: Date.now() + 5 * 60000, tries: 0 };
+  go("otp");
+}
+function checkOtp() {
+  if (Date.now() > otpCtx.expires) return fail("الكود انتهت صلاحيته، اطلب كود جديد");
+  if (otpCtx.tries >= 5) return fail("محاولات كتير، اطلب كود جديد");
+  if (digits(val("otp")) !== otpCtx.code) { otpCtx.tries++; return fail("كود OTP غلط"); }
+  createAccount();
+}
+function createAccount() {
+  const d = draft, driver = role === "driver";
+  act(async () => {
+    if (!auth) throw { code: "unavailable" };
+    signingUp = true;
+    let uid, created = false;
+    try {
+      try { uid = (await auth.createUserWithEmailAndPassword(email(d.phone), d.pass)).user.uid; created = true; }
+      catch (e) {
+        if (e.code !== "auth/email-already-in-use") throw e;
+        // تكملة حساب اتعمل قبل كده من غير بيانات
+        try { uid = (await auth.signInWithEmailAndPassword(email(d.phone), d.pass)).user.uid; } catch (x) { throw e; }
+        if (await profileOf(uid)) { await auth.signOut(); throw e; }
+      }
+      const u = { role, name: d.name, phone: d.phone, birth: d.birth, blocked: false, closed: false, createdAt: Date.now() };
+      if (driver) Object.assign(u, { vehicle: d.vehicle, status: "pending", reason: "", online: false, subUntil: 0 });
+      else u.photo = d.photos.photo;
+      const batch = fs.batch();
+      batch.set(fs.collection("users").doc(uid), u);
+      // أوراق السائق في مكان الأدمن بس اللي يقراه
+      if (driver) batch.set(fs.collection("private").doc(uid), { nid: d.nid, photo: d.photos.photo, vehiclePhoto: d.photos.vehiclePhoto });
+      try { await batch.commit(); }
+      catch (e) { if (created) await auth.currentUser.delete().catch(() => {}); throw e; }
+      log((driver ? "سائق جديد طلب التسجيل: " : "عميل جديد: ") + u.name);
+      await open(uid);
+    } finally { signingUp = false; }
+  });
+}
+function reapply() {
+  const u = account;
+  reapplying = true; role = "driver";
+  draft = { name: u.name, phone: u.phone, birth: u.birth, vehicle: u.vehicle, photos: {} };
+  go("signup");
+}
+function resubmit() {
+  const d = draft, id = account.id;
+  act(async () => {
+    const batch = fs.batch();
+    batch.update(fs.collection("users").doc(id), { name: d.name, birth: d.birth, vehicle: d.vehicle, status: "pending", reason: "" });
+    batch.set(fs.collection("private").doc(id), { nid: d.nid, photo: d.photos.photo, vehiclePhoto: d.photos.vehiclePhoto });
+    await batch.commit();
+    reapplying = false; draft = null; log("سائق قدم تاني: " + d.name); go("home");
+  });
+}
+function login() {
+  const phone = digits(val("phone")), pass = digits(val("pass"));
+  if (!validPhone(phone)) return fail("رقم الموبايل غير صحيح");
+  if (!pass) return fail("اكتب الرقم السري");
+  act(async () => {
+    if (!auth) throw { code: "unavailable" };
+    signingUp = true;
+    try { const r = await auth.signInWithEmailAndPassword(email(phone), pass); await open(r.user.uid); }
+    finally { signingUp = false; }
+  });
+}
+
+// ===================== الصور =====================
+function shrink(source, w, h) {
+  const k = Math.min(1, 420 / Math.max(w, h)), c = document.createElement("canvas");
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext("2d").drawImage(source, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.6);
+}
+// يقبل أي صورة، حتى لو المتصفح مش قادر يعرضها
+function readImage(file, done) {
+  const r = new FileReader();
+  r.onerror = () => toast("معرفتش أقرأ الملف، جرب تاني");
+  r.onload = () => {
+    const raw = () => r.result.length < 400000 ? done(r.result) : toast("الصورة كبيرة ومش قابلة للتصغير، اختار صورة تانية");
+    const img = new Image();
+    img.onload = () => { try { done(shrink(img, img.width, img.height)); } catch (e) { raw(); } };
+    img.onerror = raw;
+    img.src = r.result;
+  };
+  r.readAsDataURL(file);
+}
+function setPhoto(key, data) {
+  const img = $("img-" + key);
+  if (!img) return;
+  const note = $("ok-" + key);
+  note.textContent = "";
+  img.onerror = () => { img.classList.add("hidden"); note.textContent = "✅ تم اختيار الصورة (من غير معاينة)"; };
+  img.classList.toggle("hidden", !data);
+  if (data) img.src = data;
+}
+function pickPhoto(input, key) {
+  delete draft.photos[key]; setPhoto(key, null);
+  const target = draft;
+  if (input.files[0]) readImage(input.files[0], data => { target.photos[key] = data; setPhoto(key, data); });
+}
+
+// ===================== العميل =====================
+const customer = {
+  home(u) {
+    if (!loaded.mine) return box("", '<p class="center">⏳ جاري التحميل...</p>');
+    const o = customerOrder(u.id);
+    if (!o) return box("اطلب دلوقتي", `
+      <p class="muted center">الخدمة في الجيزة فقط</p>
+      <input id="from" placeholder="📍 انت فين؟ (اكتب العنوان)" oninput="trip.from=this.value">
+      <input id="to" placeholder="🏁 رايح فين؟" oninput="trip.to=this.value">
+      <label>الوسيلة</label>
+      <div class="chips">${Object.entries(VEHICLES).map(([k, v]) => `<button id="v-${k}" onclick="pickVehicle('${k}')">${v}</button>`).join("")}</div>
+      <input id="price" inputmode="numeric" placeholder="السعر اللي هتدفعه (أقل سعر ${MIN_PRICE} ج)" oninput="trip.price=this.value">
+      <p class="muted">💵 الدفع كاش فقط</p>${err}
+      ${btn("اطلب", "requestOrder()")}`);
+
+    const id = `'${o.id}'`;
+    if (o.status === "expired" || late(o)) return box("محدش قبل الطلب", `<p class="center">عدت 5 دقايق والطلب اتلغى</p>
+      ${btn("طلب جديد", `closeOrder(${id})`)}`);
+
+    if (o.status === "searching") return box("في انتظار سائق", `
+      <div class="big-num" id="count" data-end="${o.searchStart + TIMEOUT}"></div>
+      ${o.notice ? `<p class="note">${safe(o.notice)}</p>` : '<p class="center muted">لو محدش قبل، الطلب هيتلغي لوحده</p>'}${route(o)}<p>💵 ${o.price} ج</p>${err}
+      ${o.notice ? btn("بحث من جديد", `searchAgain(${id})`) : ""}${btn("إلغاء الطلب", `cancelOrder(${id})`, "red")}`);
+
+    if (o.status === "offer") return box("التفاوض على السعر", `
+      <p class="center"><b>${safe(o.offer.name)}</b><br>${VEHICLES[o.offer.vehicle]} | ${safe(o.offer.rating)}</p>
+      <p class="center">سعرك ${o.price} ج، والسائق بيقترح</p><div class="big-num">${Number(o.offer.price)} ج</div>
+      <div class="big-num" id="count" data-end="${o.searchStart + TIMEOUT}"></div>${route(o)}${err}
+      ${btn("أقبل السعر", `answerOffer(${id},true)`)}${btn("أرفض", `answerOffer(${id},false)`, "red")}`);
+
+    if (o.status === "rejected") return box("الطلب مكملش", `<p class="center">${safe(o.notice)}</p>${route(o)}${err}
+      ${btn("بحث من جديد", `searchAgain(${id})`)}${btn("إلغاء الطلب", `cancelOrder(${id})`, "red")}`);
+
+    if (o.status === "accepted") return box("الرحلة الحالية", `
+      <p><b>${safe(o.driver.name)}</b> | ${VEHICLES[o.driver.vehicle]} | ${safe(o.driver.rating)}</p>
+      <p class="note">${o.arrived ? "✅ السائق وصل لمكانك" : "🛵 السائق في الطريق"}</p>${route(o)}
+      <p>💵 ${o.price} ج كاش</p><p>📱 رقمك: <b dir="ltr">${safe(u.phone)}</b></p>
+      ${btn("💬 الشات", "go('chat')")}`);
+
+    if (o.status === "done") return box("تم التوصيل ✅", `<div class="big-num">${o.price} ج</div><p class="center">ادفع للسائق كاش</p>
+      ${o.rating ? "" : btn("قيّم السائق", "go('rate')")}${btn(o.rating ? "طلب جديد" : "تخطي", `closeOrder(${id})`, "white")}`);
+
+    return box("الطلب اتلغى", btn("طلب جديد", `closeOrder(${id})`));
+  },
+  rate(u) {
+    const o = customerOrder(u.id);
+    if (!o || o.status !== "done") return customer.home(u);
+    return box("قيّم " + safe(o.driver.name), `
+      <div class="stars">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= stars ? "on" : ""}" onclick="stars=${n};render()" aria-label="${n} نجوم">★</button>`).join("")}</div>
+      ${err}${btn("إرسال التقييم", `sendRating('${o.id}')`)}${back("home")}`);
+  }
+};
+
+function pickVehicle(k) { trip.vehicle = k; paintHome(); }
+function paintHome() {
+  if (!$("price")) return;
+  ["from", "to", "price"].forEach(k => { $(k).value = trip[k]; });
+  Object.keys(VEHICLES).forEach(k => $("v-" + k).classList.toggle("on", trip.vehicle === k));
+}
+function requestOrder() {
+  const price = Number(digits(trip.price));
+  if (!trip.from.trim() || !trip.to.trim()) return fail("اكتب عنوان البداية والوجهة");
+  if (!Number.isInteger(price) || price < MIN_PRICE) return fail(`أقل سعر للطلب ${MIN_PRICE} جنيه`);
+  const u = account;
+  if (customerOrder(u.id)) return;
+  act(async () => {
+    const ref = fs.collection("orders").doc(), batch = fs.batch();
+    batch.set(ref, { customerId: u.id, customerName: u.name, from: { text: trip.from.trim() }, to: { text: trip.to.trim() },
+      vehicle: trip.vehicle, price, status: "searching", partner: null, declined: [], notice: "", arrived: false, closed: false,
+      createdAt: Date.now(), searchStart: stamp() });
+    batch.set(ref.collection("contact").doc("customer"), { phone: u.phone });
+    await batch.commit();
+    log(`طلب جديد #${short(ref.id)} من ${u.name}`);
+  });
+}
+// تعديل طلب بشرط إن حالته لسه مناسبة (أول سائق يقبل بس)
+function changeOrder(id, states, patch, note) {
+  return act(async () => {
+    const ref = fs.collection("orders").doc(id);
+    await fs.runTransaction(async t => {
+      const s = await t.get(ref);
+      if (!s.exists || !states.includes(s.data().status)) throw { code: "gone" };
+      const change = patch(s.data());
+      if (!change) throw { code: "gone" };
+      t.update(ref, change);
+    });
+    if (note) log(note);
+  });
+}
+function cancelOrder(id) {
+  changeOrder(id, ["searching", "rejected"], () => ({ status: "cancelled", closed: true }), `العميل ألغى الطلب #${short(id)}`);
+}
+function searchAgain(id) {
+  changeOrder(id, ["searching", "rejected"], () => ({ status: "searching", searchStart: stamp(), partner: null, offer: null, declined: [], notice: "" }));
+}
+async function closeOrder(id) {
+  const o = order(id);
+  // لو الوقت خلص ولسه متسجلش، نسجله الأول
+  if (o && late(o)) await changeOrder(id, ["searching", "offer"], () => ({ status: "expired" }));
+  if (await changeOrder(id, ["done", "expired", "cancelled"], () => ({ closed: true }))) { trip = blankTrip(); stars = 0; go("home"); }
+}
+function answerOffer(id, yes) {
+  changeOrder(id, ["offer"], o => yes
+    ? { status: "accepted", price: o.offer.price, driver: { name: o.offer.name, vehicle: o.offer.vehicle, rating: o.offer.rating } }
+    : { status: "rejected", notice: "انت رفضت سعر السائق" });
+}
+async function sendRating(id) {
+  if (!stars) return fail("اختار عدد النجوم");
+  const n = stars;
+  if (await changeOrder(id, ["done"], () => ({ rating: n, closed: true }), `تقييم الطلب #${short(id)}: ${n} نجوم`)) {
+    trip = blankTrip(); stars = 0; go("home"); toast("شكراً على تقييمك");
+  }
+}
+
+// ===================== السائق =====================
+const card = u => ({ name: u.name, vehicle: u.vehicle, rating: rating(u.id) });
+const driverScreens = {
+  home(u) {
+    if (u.status === "pending") return box("قائمة انتظار موافقة الطلب", `<div class="big-num">⏳</div>
+      <p class="center">طلبك وصل للإدارة. مش هتقدر تبدأ شغل غير لما يتقبل.</p>${btn("شكوى للدعم", "go('complain')", "white")}`);
+    if (u.status === "rejected") return box("طلبك اترفض", `<p class="center">السبب: <b>${safe(u.reason)}</b></p>
+      ${btn("قدم تاني", "reapply()")}${btn("شكوى للدعم", "go('complain')", "white")}`);
+    if (!loaded.mine) return box("", '<p class="center">⏳ جاري التحميل...</p>');
+
+    const t = driverTrip(u.id);
+    if (t) return box("الرحلة الحالية", `
+      <p><b>${safe(t.customerName)}</b></p><p>📱 رقم العميل: <b dir="ltr">${safe(db.contact[t.id] || "...")}</b></p>${route(t)}<p>💵 ${t.price} ج كاش</p>${err}
+      ${t.arrived ? "" : btn("أنا وصلت لمكان العميل", `arrived('${t.id}')`, "dark")}
+      ${btn("💬 الشات", "go('chat')", "white")}${btn("تم التوصيل ✅", `delivered('${t.id}')`)}`);
+
+    const left = Math.max(0, FREE_ORDERS - doneCount(u.id));
+    const status = box("", `<div class="chips">
+        <button class="${u.online ? "on" : ""}" onclick="setOnline(true)">شغال</button>
+        <button class="stop ${u.online ? "" : "on"}" onclick="setOnline(false)">واقف</button></div>
+      <p class="center muted">${subActive(u) ? "اشتراكك ساري لحد " + day(u.subUntil) : left ? "فاضلك " + left + " أوردر مجاني" : "لازم تدفع الاشتراك"} | ${rating(u.id)}</p>`);
+
+    const f = driverOffer(u.id);
+    if (f) return status + box("في انتظار رد العميل", `<p class="center">اقترحت ${f.offer.price} ج</p>${route(f)}`);
+    if (!u.online) return status + box("", '<p class="center">انت واقف دلوقتي</p>');
+    const list = incoming(u);
+    return status + (list.length ? list.map(o => box("طلب جديد", `
+      <p>👤 <b>${safe(o.customerName)}</b></p>${route(o)}<div class="big-num">${Number(o.price)} ج</div>
+      ${btn("قبول", `acceptOrder('${o.id}')`)}
+      <input id="offer-${o.id}" inputmode="numeric" placeholder="أو اقترح سعر أعلى" style="margin:10px 0 0">
+      <div class="row">${btn("اقترح السعر", `suggest('${o.id}')`, "dark")}${btn("رفض", `declineOrder('${o.id}')`, "red")}</div>`)).join("")
+      : box("", '<p class="center">مستنيين طلبات...</p>'));
+  },
+  sub(u) {
+    if (u.status !== "approved") return driverScreens.home(u);
+    const left = Math.max(0, FREE_ORDERS - doneCount(u.id));
+    return box("الاشتراك الشهري", `<div class="big-num">${SUB_PRICE} ج</div>
+      ${subActive(u) ? `<p class="note">✅ ساري لحد ${day(u.subUntil)}</p>` :
+        left ? `<p class="note">فاضلك ${left} أوردر مجاني</p>` : '<p class="note">الأوردرات المجانية خلصت</p>'}
+      <label>طريقة الدفع</label>
+      <select id="paymethod">${Object.entries(METHODS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+      <p class="muted">تجريبي: مفيش فلوس بتتحول. في النسخة الحقيقية بوابة الدفع هي اللي بتأكد.</p>${err}
+      ${btn(subActive(u) ? "جدد شهر كمان" : "ادفع الاشتراك (محاكاة)", "paySub()")}`);
+  }
+};
+function setOnline(on) {
+  const u = account;
+  if (on && needsSub(u)) { toast("ادفع الاشتراك"); return go("sub"); }
+  act(async () => {
+    await fs.collection("users").doc(u.id).update({ online: on });
+    log(`${u.name}: ${on ? "شغال" : "واقف"}`);
+  });
+}
+function acceptOrder(id) {
+  const u = account;
+  changeOrder(id, ["searching"], o => driverTrip(u.id) ? null : { status: "accepted", partner: u.id, driver: card(u), notice: "" },
+    `السائق ${u.name} قبل الطلب #${short(id)}`);
+}
+function suggest(id) {
+  const price = Number(digits(val("offer-" + id))), u = account, o = order(id);
+  if (!o || !Number.isInteger(price) || price <= o.price) return toast("اكتب سعر أعلى من سعر العميل");
+  changeOrder(id, ["searching"], () => ({ status: "offer", partner: u.id, offer: { ...card(u), price }, notice: "" }));
+}
+// السائق رفض: البحث بيكمل، والعميل يقدر يلغي أو يبحث من جديد
+function declineOrder(id) {
+  const u = account;
+  changeOrder(id, ["searching"], o => ({ declined: [...o.declined, u.id], notice: `السائق ${u.name} رفض الطلب` }));
+}
+function arrived(id) { changeOrder(id, ["accepted"], () => ({ arrived: true })); }
+function delivered(id) {
+  changeOrder(id, ["accepted"], () => ({ status: "done", doneAt: Date.now() }), `تم توصيل الطلب #${short(id)}`);
+}
+function paySub() {
+  const method = val("paymethod"), u = account;
+  act(async () => {
+    const now = Date.now(), until = addMonth(u.subUntil > now ? u.subUntil : now), batch = fs.batch();
+    batch.update(fs.collection("users").doc(u.id), { subUntil: until });
+    batch.set(fs.collection("payments").doc(), { driverId: u.id, name: u.name, amount: SUB_PRICE, method, at: now, until });
+    await batch.commit();
+    log(`اشتراك ${SUB_PRICE} ج من ${u.name} (تجريبي)`);
+    toast("تم تأكيد الدفع (تجريبي)"); go("home");
+  });
+}
+
+// ===================== الشات =====================
+let recorder = null, recTimer = null, recStarting = false;
+function chatScreen(u) {
+  return box("الشات", `<div id="msgs">${db.messages.map(m => `<div class="msg ${m.from === u.id ? "me" : ""}">${
+      m.type === "image" ? `<img src="${safe(m.data)}" alt="صورة">` :
+      m.type === "audio" ? `<audio controls src="${safe(m.data)}"></audio>` : safe(m.data)}</div>`).join("") || '<p class="center muted">ابدأ المحادثة</p>'}</div>
+    <input id="text" maxlength="1000" placeholder="اكتب رسالة" onkeydown="if(event.key==='Enter')sendText()">${err}
+    ${btn("إرسال", "sendText()")}
+    <div class="row">
+      <label class="btn white center">🖼️ صورة<input type="file" accept="image/*" class="hidden" onchange="sendImage(this)"></label>
+      ${btn(recorder ? "⏹️ إيقاف وإرسال" : "🎙️ تسجيل صوتي", "toggleRecord()", recorder ? "red" : "white")}
+    </div>${back("home")}`);
+}
+function send(type, data) {
+  const u = account, o = u && chatOrder(u);
+  if (!o) return;
+  if (data.length > 700000) return toast("الملف كبير، جرب أصغر");
+  fs.collection("orders").doc(o.id).collection("messages").add({ from: u.id, type, data, at: Date.now() }).catch(e => toast(errText(e)));
+}
+function sendText() { const t = val("text"); if (t) { $("text").value = ""; send("text", t); } }
+function sendImage(input) { if (input.files[0]) readImage(input.files[0], data => send("image", data)); input.value = ""; }
+async function toggleRecord() {
+  if (recorder) return stopRecording(false);
+  if (recStarting) return;
+  recStarting = true;
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (screen !== "chat") return s.getTracks().forEach(t => t.stop());
+    const r = new MediaRecorder(s, { audioBitsPerSecond: 24000 }), parts = [];
+    r.ondataavailable = e => parts.push(e.data);
+    r.onstop = () => {
+      s.getTracks().forEach(t => t.stop());
+      if (r.cancel) return;
+      const f = new FileReader();
+      f.onload = () => send("audio", f.result);
+      f.readAsDataURL(new Blob(parts, { type: r.mimeType }));
+    };
+    r.start(); recorder = r;
+    recTimer = setTimeout(() => stopRecording(false), 30000); // أقصى مدة 30 ثانية
+    render();
+  } catch (e) { toast("الميكروفون مش متاح"); }
+  finally { recStarting = false; }
+}
+function stopRecording(cancel) {
+  if (!recorder) return;
+  clearTimeout(recTimer);
+  const r = recorder; recorder = null; r.cancel = cancel; r.stop();
+  if (!cancel) render();
+}
+
+// ===================== الشكاوي والملف الشخصي =====================
+function complainScreen(u) {
+  return box("شكوى للدعم", `<textarea id="complaint" rows="4" maxlength="2000" placeholder="اكتب شكوتك"></textarea>${err}
+    ${btn("إرسال", "sendComplaint()")}${isBanned(u) ? "" : back("home")}`) +
+    (db.complaints.length ? box("شكاويك", db.complaints.map(c => `<p class="note">${safe(c.text)}<br><small>${c.solved ? "✅ اتحلت" : "⏳ قيد المراجعة"}</small></p>`).join("")) : "");
+}
+function sendComplaint() {
+  const text = val("complaint"), u = account;
+  if (!text) return fail("اكتب الشكوى الأول");
+  act(async () => {
+    await fs.collection("complaints").add({ userId: u.id, name: u.name, phone: u.phone, role: u.role, text, at: Date.now(), solved: false });
+    $("complaint").value = ""; toast("الشكوى وصلت للدعم");
+  });
+}
+function profileScreen(u) {
+  // صور وأوراق السائق للأدمن بس
+  const photo = u.role === "customer" && u.photo ? `<p class="center"><img src="${safe(u.photo)}" alt="صورتك" style="width:100px;height:100px;object-fit:cover;border-radius:50%"></p>` : "";
+  return box("الملف الشخصي", `${photo}<p>👤 ${safe(u.name)}</p><p>📱 ${safe(u.phone)}</p><p>🎂 ${safe(u.birth)}</p>
+    ${u.role === "driver" ? `<p>${VEHICLES[u.vehicle]}</p><p>${rating(u.id)} | رحلات: ${doneCount(u.id)}</p>` : ""}${err}
+    ${btn("تسجيل خروج", "logout()", "dark")}`);
+}
+
+// ===================== الأدمن =====================
+const empty = t => `<p class='center'>${t}</p>`;
+const admin = {
+  dash() {
+    const n = r => db.users.filter(u => u.role === r).length;
+    const s = x => db.orders.filter(o => o.status === x).length;
+    return box("آخر التسجيلات", db.users.slice(0, 10).map(u => `<p>${u.role === "driver" ? "🛵 سائق" : "👤 عميل"}: <b>${safe(u.name)}</b><br><span class="muted">${safe(u.phone)} | ${when(u.createdAt)}</span></p>`).join("") || empty("محدش سجل لسه")) +
+      box("لوحة التحكم", `<p>👥 العملاء: <b>${n("customer")}</b> | 🛵 السائقين: <b>${n("driver")}</b></p>
+      <p>🟢 شغالين دلوقتي: <b>${db.users.filter(u => u.online).length}</b></p>
+      <p>⏳ مستنيين موافقة: <b>${db.users.filter(u => u.status === "pending").length}</b></p>
+      <p>💰 إجمالي الاشتراكات: <b>${db.payments.reduce((a, p) => a + p.amount, 0)} ج</b></p>`) +
+      box("تقرير الأوردرات", `<p>الكل: ${db.orders.length} | تم: ${s("done")} | جاري: ${s("accepted")}</p>
+        <p>بحث: ${s("searching")} | ملغي: ${s("cancelled")} | انتهى وقته: ${s("expired")}</p>` +
+        db.orders.slice(-30).reverse().map(o => `<p class="note">#${safe(short(o.id))} | ${safe(o.customerName)} ← ${o.partner ? safe(user(o.partner).name) : "بدون سائق"}<br>
+          ${safe(o.from.text)} → ${safe(o.to.text)}<br>${Number(o.price)} ج | ${late(o) ? STATUS.expired : STATUS[o.status]}${o.rating ? " | ⭐" + Number(o.rating) : ""}</p>`).join("")) +
+      box("كل النشاط", db.logs.map(l => `<p class="muted">${when(l.at)}: ${safe(l.text)}</p>`).join("") || empty("مفيش نشاط")) +
+      box("", err + btn("تسجيل خروج", "logout()", "dark"));
+  },
+  drivers() {
+    return db.users.filter(u => u.status === "pending").map(u => { const p = db.private[u.id] || {}; return box(safe(u.name), `<p>📱 ${safe(u.phone)}</p><p>🎂 ${safe(u.birth)}</p><p>🪪 ${safe(p.nid)}</p><p>${VEHICLES[u.vehicle]}</p>
+      <div class="docs">${[["photo", "شخصية"], ["vehiclePhoto", "المركبة"]].map(([k, t]) => `<figure><img src="${safe(p[k])}" alt="${t}">${t}</figure>`).join("")}</div>
+      ${btn("قبول", `review('${u.id}',true)`)}
+      <input id="reason-${u.id}" placeholder="سبب الرفض" style="margin:10px 0 0">${btn("رفض", `review('${u.id}',false)`, "red")}`); }).join("")
+      || box("طلبات السائقين الجدد", empty("مفيش طلبات جديدة"));
+  },
+  subs() {
+    return box("اشتراكات السائقين", db.users.filter(u => u.status === "approved").map(u => `<p class="note"><b>${safe(u.name)}</b><br>رحلات: ${doneCount(u.id)} | ${
+        subActive(u) ? "مشترك لحد " + day(u.subUntil) : needsSub(u) ? "❌ محتاج يدفع" : "في الفترة المجانية"}</p>`).join("") || empty("مفيش سائقين")) +
+      box("سجل المدفوعات", db.payments.map(p => `<p class="muted">${when(p.at)} | ${safe(p.name)} | ${Number(p.amount)} ج | ${safe(METHODS[p.method])}</p>`).join("") || empty("مفيش مدفوعات"));
+  },
+  complaints() {
+    return box("الشكاوي", db.complaints.map(c => `<div class="note"><b>${safe(c.name)}</b> (${c.role === "driver" ? "سائق" : "عميل"}) | ${safe(c.phone)}<br>
+      ${safe(c.text)}<br><small>${when(c.at)}</small>
+      ${c.solved ? "<br>✅ اتحلت" : btn("تم الحل", `solve('${c.id}')`, "dark")}</div>`).join("") || empty("مفيش شكاوي"));
+  },
+  accounts() {
+    return box("إدارة الحسابات", err + (db.users.map(u => `<div class="note"><b>${safe(u.name)}</b> (${u.role === "driver" ? "سائق" : "عميل"})<br>${safe(u.phone)}
+      ${u.blocked ? " | ⛔ محظور" : ""}${u.closed ? " | 🔒 مقفول" : ""}
+      <div class="row">${btn(u.blocked ? "فك الحظر" : "حظر", `flag('${u.id}','blocked')`, "dark")}
+      ${btn(u.closed ? "فتح الحساب" : "قفل الحساب", `flag('${u.id}','closed')`, "red")}</div></div>`).join("") || empty("مفيش حسابات")));
+  },
+  pay() {
+    return box("إعدادات الدفع", `<label>استلام الاشتراكات على</label>
+      <select id="method">${Object.entries(METHODS).map(([k, v]) => `<option value="${k}" ${k === db.settings.method ? "selected" : ""}>${v}</option>`).join("")}</select>
+      <input id="account" placeholder="رقم المحفظة أو عنوان انستاباي" value="${safe(db.settings.account)}">
+      <p class="muted">الرقم ده مبيظهرش للسائق</p>${err}${btn("حفظ", "saveSettings()")}`);
+  }
+};
+function review(id, yes) {
+  const reason = val("reason-" + id);
+  if (!yes && !reason) return toast("اكتب سبب الرفض");
+  act(async () => {
+    await fs.collection("users").doc(id).update({ status: yes ? "approved" : "rejected", reason: yes ? "" : reason });
+    log(`${yes ? "قبول" : "رفض"} السائق ${user(id).name}`);
+  });
+}
+function solve(id) { act(() => fs.collection("complaints").doc(id).update({ solved: true })); }
+function flag(id, key) {
+  const u = user(id), on = !u[key];
+  act(async () => {
+    const batch = fs.batch();
+    batch.update(fs.collection("users").doc(id), on && u.role === "driver" ? { [key]: on, online: false } : { [key]: on });
+    // إنهاء أي طلبات مفتوحة للحساب
+    if (on) db.orders.filter(o => OPEN.includes(o.status)).forEach(o => {
+      const ref = fs.collection("orders").doc(o.id);
+      if (o.customerId === id) batch.update(ref, { status: "cancelled", closed: true });
+      else if (o.partner === id && o.status === "accepted") batch.update(ref, { status: "rejected", notice: "الرحلة اتلغت من الإدارة", partner: null });
+      else if (o.partner === id && o.status === "offer") batch.update(ref, { status: "rejected", notice: "العرض اتلغى", partner: null });
+    });
+    await batch.commit();
+    log(`${key === "blocked" ? "حظر" : "قفل"} (${on ? "تفعيل" : "إلغاء"}): ${u.name}`);
+  });
+}
+function saveSettings() {
+  const method = val("method"), number = val("account");
+  if (!number) return fail("اكتب الرقم أو العنوان");
+  act(async () => { await fs.collection("settings").doc("payment").set({ method, account: number }); toast("تم الحفظ"); });
+}
+
+// ===================== رسم الشاشة =====================
+const NAV = {
+  customer: [["home", "🏠 اطلب"], ["complain", "📝 شكوى"], ["profile", "👤 حسابي"]],
+  driver: [["home", "🏠 الرئيسية"], ["sub", "💳 الاشتراك"], ["complain", "📝 شكوى"], ["profile", "👤 حسابي"]],
+  admin: [["dash", "📊 اللوحة"], ["drivers", "🆕 السائقين"], ["subs", "💳 الاشتراكات"], ["complaints", "📝 الشكاوي"], ["accounts", "👥 الحسابات"], ["pay", "⚙️ الدفع"]]
+};
+function build() {
+  if (!auth) return box("مفيش اتصال", '<p class="center">التطبيق محتاج إنترنت عشان يشتغل. اتأكد من النت وحمّل الصفحة تاني.</p>');
+  if (!ready) return box("", '<p class="center">⏳ جاري التحميل...</p>');
+  const u = account;
+  if (!u || screen === "otp" || screen === "signup") {
+    if (!screens[screen] || (screen === "otp" && !otpCtx) || (screen === "signup" && !draft)) screen = "welcome";
+    return screens[screen]();
+  }
+  if (u.role === "admin") return (admin[screen] || admin.dash)();
+  if (isBanned(u)) return box(u.closed ? "الحساب مقفول" : "الحساب محظور", '<p class="center">تواصل مع الدعم</p>') +
+    complainScreen(u) + box("", btn("تسجيل خروج", "logout()", "dark"));
+  if (screen === "complain") return complainScreen(u);
+  if (screen === "profile") return profileScreen(u);
+  // لو الرحلة خلصت والشات مفتوح نرجع للرئيسية
+  if (screen === "chat" && !chatOrder(u)) { stopRecording(true); screen = "home"; }
+  if (screen === "chat") return chatScreen(u);
+  const set = u.role === "driver" ? driverScreens : customer;
+  const html = (set[screen] || set.home)(u);
+  // السائق اللي لسه متقبلش يقدر يخرج بس
+  return u.role === "driver" && u.status !== "approved" ? html + box("", btn("تسجيل خروج", "logout()", "dark")) : html;
+}
+function render() {
+  syncLive();
+  const html = build(), u = account;
+  const inner = !!u && screen !== "signup" && screen !== "otp";
+  $("app").classList.toggle("inner", inner);
+  $("who").textContent = inner ? u.name.split(" ")[0] : "";
+  const items = inner && !isBanned(u) && (u.role !== "driver" || u.status === "approved") ? NAV[u.role] : [];
+  const waiting = db.users.filter(x => x.status === "pending").length;
+  const navHtml = items.map(([s, t]) => `<button class="${s === screen ? "on" : ""}" onclick="go('${s}')">${t}${s === "drivers" && waiting ? ` <span class="badge">${waiting}</span>` : ""}</button>`).join("");
+  if ($("nav").innerHTML !== navHtml) $("nav").innerHTML = navHtml;
+
+  if (html !== lastHtml) {
+    // نحافظ على اللي المستخدم بيكتبه
+    const same = screen === lastScreen && lastHtml !== "";
+    const kept = same ? [...$("view").querySelectorAll("input:not([type=file]), textarea, select")].filter(e => e.id).map(e => [e.id, e.value]) : [];
+    const focus = same && document.activeElement ? document.activeElement.id : "";
+    $("view").innerHTML = html;
+    kept.forEach(([id, v]) => { if ($(id)) $(id).value = v; });
+    if (focus && $(focus)) $(focus).focus();
+    lastHtml = html; lastScreen = screen;
+    if (screen === "signup") fillSignup();
+    paintHome();
+    if ($("msgs")) $("msgs").scrollTop = $("msgs").scrollHeight;
+  }
+  countdown();
+}
+function countdown() {
+  const c = $("count");
+  if (!c) return;
+  const s = Math.max(0, Math.ceil((c.dataset.end - Date.now()) / 1000));
+  c.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+// كل ثانية: تحديث العداد، تسجيل انتهاء الطلب، وإيقاف السائق اللي اشتراكه خلص
+let lastTry = 0;
+function tick() {
+  const u = account;
+  if (u && fs && !busy && Date.now() - lastTry > 5000) {
+    const o = u.role === "customer" && !isBanned(u) && customerOrder(u.id);
+    if (o && late(o)) {
+      lastTry = Date.now();
+      fs.collection("orders").doc(o.id).update({ status: "expired" }).catch(() => {});
+    }
+    if (u.role === "driver" && u.online && loaded.mine && needsSub(u)) {
+      lastTry = Date.now(); toast("ادفع الاشتراك");
+      fs.collection("users").doc(u.id).update({ online: false }).catch(() => {});
+    }
+  }
+  if (screen !== "otp") render();
+}
+
+render();
+boot();
+setInterval(tick, 1000);
+</script>

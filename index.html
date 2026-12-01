@@ -103,7 +103,7 @@ let db = emptyDb();
 let account = null, ready = false, signingUp = false, busy = false;
 let screen = "welcome", lastHtml = "", lastScreen = "";
 let draft = null, otpCtx = null, role = "customer", reapplying = false;
-let trip = blankTrip(), stars = 0;
+let trip = blankTrip(), stars = 0, newPhoto = null;
 function blankTrip() { return { from: "", to: "", vehicle: "moto", price: "" }; }
 
 const $ = id => document.getElementById(id);
@@ -138,7 +138,8 @@ function errText(e) {
     "auth/too-many-requests": "محاولات كتير، استنى شوية",
     "auth/operation-not-allowed": "لازم تفعّل Email/Password من Firebase Authentication",
     "auth/configuration-not-found": "Authentication لسه متفعلش في Firebase",
-    "permission-denied": "العملية مرفوضة. اتأكد إنك لصقت القواعد في Firestore، أو الطلب مبقاش متاح",
+    "permission-denied": "العملية مرفوضة. اتأكد إنك لصقت القواعد الجديدة في Firestore، أو الطلب مبقاش متاح",
+    "phone-used": "الرقم ده متسجل لحساب تاني",
     "unavailable": "مفيش اتصال بالإنترنت",
     "gone": "الطلب مبقاش متاح",
     "slow": "النت ضعيف، جرب تاني"
@@ -217,7 +218,7 @@ function startListeners() {
     });
     all("private"); all("orders");
     all("complaints", undefined, (old, c) => { if (!old) toast("شكوى جديدة"); });
-    all("payments", undefined, (old, p) => { if (!old) toast("اشتراك جديد"); });
+    all("payments", undefined, (old, p) => { if (!old && p.status === "pending") toast("طلب تأكيد اشتراك من " + p.name); });
     all("logs", fs.collection("logs").orderBy("at", "desc").limit(60));
     subs.push(fs.collection("settings").doc("payment").onSnapshot(d => { if (d.exists) db.settings = d.data(); render(); }, snapError));
     return;
@@ -232,6 +233,13 @@ function startListeners() {
   }, snapError));
   subs.push(watch(mine("complaints", "userId"), "complaints", l => { db.complaints = l.sort((a, b) => b.at - a.at); },
     (old, c) => { if (old && c.solved && !old.solved) toast("شكوتك اتحلت"); }));
+  if (account.role === "driver") subs.push(watch(mine("payments", "driverId"), "payments",
+    l => { db.payments = l.sort((a, b) => b.at - a.at); },
+    (old, p) => {
+      if (!old || old.status === p.status) return;
+      if (p.status === "confirmed") toast("تم تأكيد اشتراكك ✅");
+      if (p.status === "rejected") toast("طلب الاشتراك اترفض: " + p.reason);
+    }));
   subs.push(watch(mine("orders", account.role === "driver" ? "partner" : "customerId"), "mine",
     l => { sources.mine = l; mergeOrders(); }, account.role === "driver" ? driverNotes : customerNotes));
 }
@@ -253,6 +261,9 @@ function syncLive() {
       sources.incoming = rows(snap); mergeOrders(); render();
     }, snapError);
   });
+  // رقم الدفع يظهر للسائق المقبول
+  ensure("settings", driver && u.status === "approved" && !isBanned(u) ? "pay" : null, () =>
+    fs.collection("settings").doc("payment").onSnapshot(d => { if (d.exists) db.settings = d.data(); render(); }, snapError));
   const o = chatOrder(u);
   ensure("chat", o ? o.id : null, () => {
     db.messages = [];
@@ -297,6 +308,7 @@ function addMonth(t) {
 // ===================== التنقل والدخول =====================
 function go(s) {
   stopRecording(true);
+  if (s !== "profile" && s !== "otp") newPhoto = null;
   screen = s; lastHtml = "";
   render(); window.scrollTo(0, 0);
 }
@@ -309,9 +321,18 @@ function logout() {
 }
 async function profileOf(uid) {
   const a = await fs.collection("admins").doc(uid).get();
-  if (a.exists) return { id: uid, role: "admin", name: "الإدارة" };
+  if (a.exists) {
+    const x = a.data(), mail = auth.currentUser.email;
+    return { id: uid, role: "admin", name: x.name || "الإدارة", phone: x.phone || mail.split("@")[0].split(".")[0], photo: x.photo || "" };
+  }
   const d = await fs.collection("users").doc(uid).get();
   return d.exists ? { ...d.data(), id: uid } : null;
+}
+// دليل الأرقام: بيربط رقم الموبايل بحساب الدخول
+const phoneRef = phone => fs.collection("phones").doc(phone);
+async function claimPhone(uid, phone) {
+  const d = await phoneRef(phone).get();
+  if (!d.exists) await phoneRef(phone).set({ uid, email: auth.currentUser.email, free: false });
 }
 async function open(uid) {
   stopAll();
@@ -321,6 +342,7 @@ async function open(uid) {
   draft = null; otpCtx = null; reapplying = false; trip = blankTrip(); stars = 0;
   startListeners();
   go(p.role === "admin" ? "dash" : "home");
+  claimPhone(uid, p.phone).catch(() => {});
 }
 function boot() {
   if (!auth) { ready = true; return render(); }
@@ -382,7 +404,7 @@ const screens = {
     <p class="center">اكتب الكود المكون من 6 أرقام للرقم <b dir="ltr">${safe(otpCtx.phone)}</b></p>
     <p class="note">نسخة تجريبية: مفيش رسالة بتتبعت. الكود هو <b id="code">${otpCtx.code}</b></p>
     <input id="otp" inputmode="numeric" maxlength="6" placeholder="------">${err}
-    ${btn("تأكيد", "checkOtp()")}${btn("إرسال كود جديد", "sendOtp(otpCtx.phone)", "white")}${back("signup")}`)
+    ${btn("تأكيد", "checkOtp()")}${btn("إرسال كود جديد", "sendOtp(otpCtx.phone, otpCtx.done, otpCtx.back)", "white")}${back(otpCtx.back)}`)
 };
 
 function startSignup() { draft = { photos: {} }; role = "customer"; reapplying = false; go("signup"); }
@@ -416,16 +438,16 @@ function signup() {
   if (reapplying) return resubmit();
   sendOtp(d.phone);
 }
-function sendOtp(phone) {
+function sendOtp(phone, done = createAccount, from = "signup") {
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000;
-  otpCtx = { phone, code: String(n), expires: Date.now() + 5 * 60000, tries: 0 };
+  otpCtx = { phone, done, back: from, code: String(n), expires: Date.now() + 5 * 60000, tries: 0 };
   go("otp");
 }
 function checkOtp() {
   if (Date.now() > otpCtx.expires) return fail("الكود انتهت صلاحيته، اطلب كود جديد");
   if (otpCtx.tries >= 5) return fail("محاولات كتير، اطلب كود جديد");
   if (digits(val("otp")) !== otpCtx.code) { otpCtx.tries++; return fail("كود OTP غلط"); }
-  createAccount();
+  otpCtx.done();
 }
 function createAccount() {
   const d = draft, driver = role === "driver";
@@ -434,11 +456,15 @@ function createAccount() {
     signingUp = true;
     let uid, created = false;
     try {
-      try { uid = (await auth.createUserWithEmailAndPassword(email(d.phone), d.pass)).user.uid; created = true; }
+      const known = await phoneRef(d.phone).get();
+      if (known.exists && !known.data().free) throw { code: "auth/email-already-in-use" };
+      // لو الرقم صاحبه القديم غيره، بنعمل حساب دخول جديد
+      const mail = known.exists ? `${d.phone}.${Date.now()}@wasally.app` : email(d.phone);
+      try { uid = (await auth.createUserWithEmailAndPassword(mail, d.pass)).user.uid; created = true; }
       catch (e) {
         if (e.code !== "auth/email-already-in-use") throw e;
         // تكملة حساب اتعمل قبل كده من غير بيانات
-        try { uid = (await auth.signInWithEmailAndPassword(email(d.phone), d.pass)).user.uid; } catch (x) { throw e; }
+        try { uid = (await auth.signInWithEmailAndPassword(mail, d.pass)).user.uid; } catch (x) { throw e; }
         if (await profileOf(uid)) { await auth.signOut(); throw e; }
       }
       const u = { role, name: d.name, phone: d.phone, birth: d.birth, blocked: false, closed: false, createdAt: Date.now() };
@@ -446,6 +472,7 @@ function createAccount() {
       else u.photo = d.photos.photo;
       const batch = fs.batch();
       batch.set(fs.collection("users").doc(uid), u);
+      batch.set(phoneRef(d.phone), { uid, email: auth.currentUser.email, free: false });
       // أوراق السائق في مكان الأدمن بس اللي يقراه
       if (driver) batch.set(fs.collection("private").doc(uid), { nid: d.nid, photo: d.photos.photo, vehiclePhoto: d.photos.vehiclePhoto });
       try { await batch.commit(); }
@@ -478,8 +505,27 @@ function login() {
   act(async () => {
     if (!auth) throw { code: "unavailable" };
     signingUp = true;
-    try { const r = await auth.signInWithEmailAndPassword(email(phone), pass); await open(r.user.uid); }
-    finally { signingUp = false; }
+    try {
+      const mails = [];
+      try {
+        const d = await phoneRef(phone).get();
+        if (d.exists && !d.data().free) mails.push(d.data().email);
+      } catch (e) { console.warn(e); }
+      if (!mails.includes(email(phone))) mails.push(email(phone));
+      for (const mail of mails) {
+        let uid;
+        try { uid = (await auth.signInWithEmailAndPassword(mail, pass)).user.uid; }
+        catch (e) {
+          if (["auth/invalid-credential", "auth/invalid-login-credentials", "auth/wrong-password", "auth/user-not-found"].includes(e.code)) continue;
+          throw e;
+        }
+        const p = await profileOf(uid);
+        // الرقم القديم ميدخلش بعد ما صاحبه غيره
+        if (p && p.phone !== phone) { await auth.signOut(); continue; }
+        return await open(uid);
+      }
+      throw { code: "auth/invalid-credential" };
+    } finally { signingUp = false; }
   });
 }
 
@@ -668,15 +714,29 @@ const driverScreens = {
   sub(u) {
     if (u.status !== "approved") return driverScreens.home(u);
     const left = Math.max(0, FREE_ORDERS - doneCount(u.id));
-    return box("الاشتراك الشهري", `<div class="big-num">${SUB_PRICE} ج</div>
-      ${subActive(u) ? `<p class="note">✅ ساري لحد ${day(u.subUntil)}</p>` :
-        left ? `<p class="note">فاضلك ${left} أوردر مجاني</p>` : '<p class="note">الأوردرات المجانية خلصت</p>'}
-      <label>طريقة الدفع</label>
-      <select id="paymethod">${Object.entries(METHODS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-      <p class="muted">تجريبي: مفيش فلوس بتتحول. في النسخة الحقيقية بوابة الدفع هي اللي بتأكد.</p>${err}
-      ${btn(subActive(u) ? "جدد شهر كمان" : "ادفع الاشتراك (محاكاة)", "paySub()")}`);
+    const waiting = db.payments.find(p => p.status === "pending");
+    const last = db.payments[0], pay = db.settings;
+    const state = subActive(u) ? `<p class="note">✅ اشتراكك ساري لحد ${day(u.subUntil)}</p>` :
+      left ? `<p class="note">فاضلك ${left} أوردر مجاني</p>` : '<p class="note">الأوردرات المجانية خلصت</p>';
+    let body;
+    if (!loaded.payments) body = '<p class="center">⏳ جاري التحميل...</p>';
+    else if (waiting) body = `<p class="center">⏳ <b>طلبك قيد المراجعة</b><br>حولت من: <span dir="ltr">${safe(waiting.sender)}</span><br>${when(waiting.at)}</p>`;
+    else if (!pay.account) body = '<p class="center">الإدارة لسه محددتش رقم الدفع</p>';
+    else body = `${last && last.status === "rejected" ? `<p class="error">آخر طلب اترفض: ${safe(last.reason)}</p>` : ""}
+      <p class="center">حوّل <b>${SUB_PRICE} ج</b> على <b>${safe(METHODS[pay.method])}</b></p>
+      <div class="big-num" dir="ltr" style="font-size:28px;user-select:all">${safe(pay.account)}</div>
+      ${btn("📋 نسخ الرقم", "copyAccount()", "white")}
+      <input id="sender" maxlength="60" placeholder="الرقم أو العنوان اللي حولت منه" style="margin-top:14px">${err}
+      ${btn("حولت، ابعت للتأكيد", "paySub()")}
+      <p class="muted center">الاشتراك بيتفعل بعد ما الإدارة تتأكد إن الفلوس وصلت</p>`;
+    return box("الاشتراك الشهري", `<div class="big-num">${SUB_PRICE} ج</div>${state}${body}`);
   }
 };
+function copyAccount() {
+  const no = () => toast("حدد الرقم وانسخه بإيدك");
+  if (!navigator.clipboard) return no();
+  navigator.clipboard.writeText(db.settings.account).then(() => toast("اتنسخ الرقم"), no);
+}
 function setOnline(on) {
   const u = account;
   if (on && needsSub(u)) { toast("ادفع الاشتراك"); return go("sub"); }
@@ -705,14 +765,14 @@ function delivered(id) {
   changeOrder(id, ["accepted"], () => ({ status: "done", doneAt: Date.now() }), `تم توصيل الطلب #${short(id)}`);
 }
 function paySub() {
-  const method = val("paymethod"), u = account;
+  const sender = digits(val("sender")), u = account, pay = db.settings;
+  if (sender.length < 5) return fail("اكتب الرقم أو العنوان اللي حولت منه");
+  if (db.payments.some(p => p.status === "pending")) return;
   act(async () => {
-    const now = Date.now(), until = addMonth(u.subUntil > now ? u.subUntil : now), batch = fs.batch();
-    batch.update(fs.collection("users").doc(u.id), { subUntil: until });
-    batch.set(fs.collection("payments").doc(), { driverId: u.id, name: u.name, amount: SUB_PRICE, method, at: now, until });
-    await batch.commit();
-    log(`اشتراك ${SUB_PRICE} ج من ${u.name} (تجريبي)`);
-    toast("تم تأكيد الدفع (تجريبي)"); go("home");
+    await fs.collection("payments").doc().set({ driverId: u.id, name: u.name, phone: u.phone, amount: SUB_PRICE,
+      method: pay.method, account: pay.account, sender, status: "pending", reason: "", at: Date.now() });
+    log(`طلب تأكيد اشتراك من ${u.name}`);
+    toast("طلبك وصل للإدارة");
   });
 }
 
@@ -781,16 +841,65 @@ function sendComplaint() {
   });
 }
 function profileScreen(u) {
-  // صور وأوراق السائق للأدمن بس
-  const photo = u.role === "customer" && u.photo ? `<p class="center"><img src="${safe(u.photo)}" alt="صورتك" style="width:100px;height:100px;object-fit:cover;border-radius:50%"></p>` : "";
-  return box("الملف الشخصي", `${photo}<p>👤 ${safe(u.name)}</p><p>📱 ${safe(u.phone)}</p><p>🎂 ${safe(u.birth)}</p>
-    ${u.role === "driver" ? `<p>${VEHICLES[u.vehicle]}</p><p>${rating(u.id)} | رحلات: ${doneCount(u.id)}</p>` : ""}${err}
-    ${btn("تسجيل خروج", "logout()", "dark")}`);
+  // صورة السائق بيشوفها الأدمن بس
+  const photo = u.role !== "driver" && u.photo ? `<p class="center"><img src="${safe(u.photo)}" alt="صورتك" style="width:100px;height:100px;object-fit:cover;border-radius:50%"></p>` : "";
+  return box("الملف الشخصي", `${photo}
+    <label>الاسم</label><input id="pname" maxlength="80" value="${safe(u.name)}">
+    <label>رقم الموبايل</label><input id="pphone" type="tel" value="${safe(u.phone)}">
+    <div class="photo"><label>تغيير الصورة الشخصية</label>
+      <input type="file" accept="image/*" onchange="pickProfilePhoto(this)">
+      <img id="img-me" class="hidden" alt="الصورة الجديدة"><small id="ok-me"></small>
+      ${u.role === "driver" ? '<p class="muted">صورتك بيشوفها الأدمن بس</p>' : ""}</div>${err}
+    ${btn("حفظ التعديلات", "editProfile()")}
+    <p class="muted center">الرقم السري مش بيتغير لما تغير رقمك</p>`) +
+    (u.role === "admin" ? "" : box("", `${u.role === "driver" ? `<p>${VEHICLES[u.vehicle]}</p><p>${rating(u.id)} | رحلات: ${doneCount(u.id)}</p>` : ""}<p>🎂 ${safe(u.birth)}</p>`)) +
+    box("", btn("تسجيل خروج", "logout()", "dark"));
+}
+function pickProfilePhoto(input) {
+  newPhoto = null; setPhoto("me", null);
+  if (input.files[0]) readImage(input.files[0], data => { newPhoto = data; setPhoto("me", data); });
+}
+let pendingEdit = null;
+function editProfile() {
+  const u = account;
+  const name = val("pname").replace(/\s+/g, " "), phone = digits(val("pphone"));
+  if (!name) return fail("اكتب الاسم");
+  if (u.role !== "admin" && name.split(" ").length < 4) return fail("اكتب الاسم رباعي");
+  if (!validPhone(phone)) return fail("رقم الموبايل غير صحيح");
+  if (name === u.name && phone === u.phone && !newPhoto) return fail("مفيش حاجة اتغيرت");
+  pendingEdit = { name, phone, photo: newPhoto };
+  // الرقم الجديد لازم يتأكد بـ OTP
+  if (phone !== u.phone) return sendOtp(phone, saveProfile, "profile");
+  saveProfile();
+}
+async function saveProfile() {
+  const u = account, { name, phone, photo } = pendingEdit;
+  const ok = await act(async () => {
+    const batch = fs.batch();
+    if (phone !== u.phone) {
+      const taken = await phoneRef(phone).get();
+      if (taken.exists && !taken.data().free && taken.data().uid !== u.id) throw { code: "phone-used" };
+      const mail = auth.currentUser.email;
+      batch.set(phoneRef(phone), { uid: u.id, email: mail, free: false });
+      batch.set(phoneRef(u.phone), { uid: u.id, email: mail, free: true });
+    }
+    const change = { name, phone };
+    if (photo && u.role !== "driver") change.photo = photo;
+    batch.update(fs.collection(u.role === "admin" ? "admins" : "users").doc(u.id), change);
+    if (photo && u.role === "driver") batch.update(fs.collection("private").doc(u.id), { photo });
+    await batch.commit();
+    account = { ...account, ...change };
+    if (u.role !== "driver") db.users = u.role === "admin" ? db.users : [account];
+    log(`${u.name} عدل بياناته${name !== u.name ? " (الاسم الجديد: " + name + ")" : ""}${phone !== u.phone ? " (الرقم الجديد: " + phone + ")" : ""}`);
+  });
+  if (ok) { newPhoto = null; pendingEdit = null; otpCtx = null; go("profile"); toast("تم حفظ التعديلات"); }
 }
 
 // ===================== الأدمن =====================
 const empty = t => `<p class='center'>${t}</p>`;
+const photoOf = u => u.role === "driver" ? (db.private[u.id] || {}).photo : u.photo;
 const admin = {
+  profile: () => profileScreen(account),
   dash() {
     const n = r => db.users.filter(u => u.role === r).length;
     const s = x => db.orders.filter(o => o.status === x).length;
@@ -798,7 +907,7 @@ const admin = {
       box("لوحة التحكم", `<p>👥 العملاء: <b>${n("customer")}</b> | 🛵 السائقين: <b>${n("driver")}</b></p>
       <p>🟢 شغالين دلوقتي: <b>${db.users.filter(u => u.online).length}</b></p>
       <p>⏳ مستنيين موافقة: <b>${db.users.filter(u => u.status === "pending").length}</b></p>
-      <p>💰 إجمالي الاشتراكات: <b>${db.payments.reduce((a, p) => a + p.amount, 0)} ج</b></p>`) +
+      <p>💰 إجمالي الاشتراكات المؤكدة: <b>${db.payments.filter(p => p.status === "confirmed").reduce((a, p) => a + p.amount, 0)} ج</b></p>`) +
       box("تقرير الأوردرات", `<p>الكل: ${db.orders.length} | تم: ${s("done")} | جاري: ${s("accepted")}</p>
         <p>بحث: ${s("searching")} | ملغي: ${s("cancelled")} | انتهى وقته: ${s("expired")}</p>` +
         db.orders.slice(-30).reverse().map(o => `<p class="note">#${safe(short(o.id))} | ${safe(o.customerName)} ← ${o.partner ? safe(user(o.partner).name) : "بدون سائق"}<br>
@@ -814,9 +923,16 @@ const admin = {
       || box("طلبات السائقين الجدد", empty("مفيش طلبات جديدة"));
   },
   subs() {
-    return box("اشتراكات السائقين", db.users.filter(u => u.status === "approved").map(u => `<p class="note"><b>${safe(u.name)}</b><br>رحلات: ${doneCount(u.id)} | ${
+    const waiting = db.payments.filter(p => p.status === "pending");
+    const state = p => p.status === "confirmed" ? "✅ مؤكد" : p.status === "rejected" ? "❌ مرفوض" : p.status === "pending" ? "⏳ مستني" : "تجريبي قديم";
+    return box("طلبات تأكيد الاشتراك", err + (waiting.map(p => `<div class="note"><b>${safe(p.name)}</b> | ${safe(p.phone)}<br>
+        ${Number(p.amount)} ج | ${safe(METHODS[p.method])}<br>حول من: <b dir="ltr">${safe(p.sender)}</b><br>على: <span dir="ltr">${safe(p.account)}</span><br>${when(p.at)}<br>
+        <b>اتأكد إن الفلوس وصلتك قبل ما تأكد</b>
+        ${btn("تأكيد وتجديد شهر", `confirmPay('${p.id}')`)}
+        <input id="why-${p.id}" placeholder="سبب الرفض" style="margin:10px 0 0">${btn("رفض", `rejectPay('${p.id}')`, "red")}</div>`).join("") || empty("مفيش طلبات مستنية"))) +
+      box("اشتراكات السائقين", db.users.filter(u => u.status === "approved").map(u => `<p class="note"><b>${safe(u.name)}</b><br>رحلات: ${doneCount(u.id)} | ${
         subActive(u) ? "مشترك لحد " + day(u.subUntil) : needsSub(u) ? "❌ محتاج يدفع" : "في الفترة المجانية"}</p>`).join("") || empty("مفيش سائقين")) +
-      box("سجل المدفوعات", db.payments.map(p => `<p class="muted">${when(p.at)} | ${safe(p.name)} | ${Number(p.amount)} ج | ${safe(METHODS[p.method])}</p>`).join("") || empty("مفيش مدفوعات"));
+      box("سجل المدفوعات", db.payments.map(p => `<p class="muted">${when(p.at)} | ${safe(p.name)} | ${Number(p.amount)} ج | ${state(p)}</p>`).join("") || empty("مفيش مدفوعات"));
   },
   complaints() {
     return box("الشكاوي", db.complaints.map(c => `<div class="note"><b>${safe(c.name)}</b> (${c.role === "driver" ? "سائق" : "عميل"}) | ${safe(c.phone)}<br>
@@ -825,6 +941,7 @@ const admin = {
   },
   accounts() {
     return box("إدارة الحسابات", err + (db.users.map(u => `<div class="note"><b>${safe(u.name)}</b> (${u.role === "driver" ? "سائق" : "عميل"})<br>${safe(u.phone)}
+      ${photoOf(u) ? `<br><img src="${safe(photoOf(u))}" alt="صورة ${safe(u.name)}" style="width:60px;height:60px;object-fit:cover;border-radius:10px"><br>` : ""}
       ${u.blocked ? " | ⛔ محظور" : ""}${u.closed ? " | 🔒 مقفول" : ""}
       <div class="row">${btn(u.blocked ? "فك الحظر" : "حظر", `flag('${u.id}','blocked')`, "dark")}
       ${btn(u.closed ? "فتح الحساب" : "قفل الحساب", `flag('${u.id}','closed')`, "red")}</div></div>`).join("") || empty("مفيش حسابات")));
@@ -833,9 +950,40 @@ const admin = {
     return box("إعدادات الدفع", `<label>استلام الاشتراكات على</label>
       <select id="method">${Object.entries(METHODS).map(([k, v]) => `<option value="${k}" ${k === db.settings.method ? "selected" : ""}>${v}</option>`).join("")}</select>
       <input id="account" placeholder="رقم المحفظة أو عنوان انستاباي" value="${safe(db.settings.account)}">
-      <p class="muted">الرقم ده مبيظهرش للسائق</p>${err}${btn("حفظ", "saveSettings()")}`);
+      <p class="muted">الرقم ده هيظهر للسائق في صفحة الاشتراك</p>${err}${btn("حفظ", "saveSettings()")}`);
   }
 };
+function confirmPay(id) {
+  act(async () => {
+    const ref = fs.collection("payments").doc(id);
+    let name = "";
+    await fs.runTransaction(async t => {
+      const p = await t.get(ref);
+      if (!p.exists || p.data().status !== "pending") throw { code: "gone" };
+      const driver = fs.collection("users").doc(p.data().driverId);
+      const u = (await t.get(driver)).data(), now = Date.now();
+      // شهر من النهارده، أو بعد الاشتراك الحالي لو لسه ساري
+      const until = addMonth(u.subUntil > now ? u.subUntil : now);
+      t.update(ref, { status: "confirmed", until, decidedAt: now });
+      t.update(driver, { subUntil: until });
+      name = u.name;
+    });
+    log("تأكيد اشتراك " + name);
+  });
+}
+function rejectPay(id) {
+  const reason = val("why-" + id);
+  if (!reason) return toast("اكتب سبب الرفض");
+  act(async () => {
+    const ref = fs.collection("payments").doc(id);
+    await fs.runTransaction(async t => {
+      const p = await t.get(ref);
+      if (!p.exists || p.data().status !== "pending") throw { code: "gone" };
+      t.update(ref, { status: "rejected", reason, decidedAt: Date.now() });
+    });
+    log("رفض طلب اشتراك");
+  });
+}
 function review(id, yes) {
   const reason = val("reason-" + id);
   if (!yes && !reason) return toast("اكتب سبب الرفض");
@@ -871,7 +1019,7 @@ function saveSettings() {
 const NAV = {
   customer: [["home", "🏠 اطلب"], ["complain", "📝 شكوى"], ["profile", "👤 حسابي"]],
   driver: [["home", "🏠 الرئيسية"], ["sub", "💳 الاشتراك"], ["complain", "📝 شكوى"], ["profile", "👤 حسابي"]],
-  admin: [["dash", "📊 اللوحة"], ["drivers", "🆕 السائقين"], ["subs", "💳 الاشتراكات"], ["complaints", "📝 الشكاوي"], ["accounts", "👥 الحسابات"], ["pay", "⚙️ الدفع"]]
+  admin: [["dash", "📊 اللوحة"], ["drivers", "🆕 السائقين"], ["subs", "💳 الاشتراكات"], ["complaints", "📝 الشكاوي"], ["accounts", "👥 الحسابات"], ["pay", "⚙️ الدفع"], ["profile", "👤 حسابي"]]
 };
 function build() {
   if (!auth) return box("مفيش اتصال", '<p class="center">التطبيق محتاج إنترنت عشان يشتغل. اتأكد من النت وحمّل الصفحة تاني.</p>');
@@ -902,7 +1050,8 @@ function render() {
   $("who").textContent = inner ? u.name.split(" ")[0] : "";
   const items = inner && !isBanned(u) && (u.role !== "driver" || u.status === "approved") ? NAV[u.role] : [];
   const waiting = db.users.filter(x => x.status === "pending").length;
-  const navHtml = items.map(([s, t]) => `<button class="${s === screen ? "on" : ""}" onclick="go('${s}')">${t}${s === "drivers" && waiting ? ` <span class="badge">${waiting}</span>` : ""}</button>`).join("");
+  const unpaid = db.payments.filter(x => x.status === "pending").length;
+  const navHtml = items.map(([s, t]) => `<button class="${s === screen ? "on" : ""}" onclick="go('${s}')">${t}${s === "drivers" && waiting ? ` <span class="badge">${waiting}</span>` : ""}${s === "subs" && unpaid ? ` <span class="badge">${unpaid}</span>` : ""}</button>`).join("");
   if ($("nav").innerHTML !== navHtml) $("nav").innerHTML = navHtml;
 
   if (html !== lastHtml) {
@@ -915,6 +1064,7 @@ function render() {
     if (focus && $(focus)) $(focus).focus();
     lastHtml = html; lastScreen = screen;
     if (screen === "signup") fillSignup();
+    if (screen === "profile" && newPhoto) setPhoto("me", newPhoto);
     paintHome();
     if ($("msgs")) $("msgs").scrollTop = $("msgs").scrollHeight;
   }
